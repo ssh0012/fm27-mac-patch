@@ -46,6 +46,7 @@ final class Patch: ObservableObject {
     @Published private(set) var parts = Installer.State.unavailable // compared with the ones in this app
     @Published private(set) var gameRunning = false
     @Published private(set) var restartNeeded = false
+    @Published private(set) var gameAtHalf = false // the game's own Pixel Density setting is on Performance
     @Published private(set) var lastRun = LastRun.none
     @Published private(set) var lastRunDate: Date?
     @Published private(set) var steamOptionSet = false
@@ -90,8 +91,8 @@ final class Patch: ObservableObject {
     }
     /// The settings in render.cfg only matter while the 3D module is loaded.
     var renderOn: Bool { installed && isOn(.all) && isOn(.render) }
-    /// Without the fullscreen fix the game draws at half size on a Retina screen, and the upscaler rests.
-    var upscaleRests: Bool { renderOn && !isOn(.fullscreen) }
+    /// On Retina, Performance makes the game draw everything at half size, and the upscaler rests. The fullscreen fix keeps that setting from having any effect.
+    var upscaleRests: Bool { renderOn && !isOn(.fullscreen) && gameAtHalf }
 
     // MARK: installing
 
@@ -115,6 +116,7 @@ final class Patch: ObservableObject {
         put(\.installed, f.fileExists(atPath: dir.appendingPathComponent("FM27Fix.app/Contents/MacOS/FM27Fix").path))
         put(\.gameRunning, Self.isGameRunning())
         put(\.restartNeeded, gameRunning && loadedAtStart() != expectedModules())
+        put(\.gameAtHalf, Self.isGameAtHalf())
         readLog()
     }
 
@@ -125,6 +127,12 @@ final class Patch: ObservableObject {
         let users = (try? FileManager.default.contentsOfDirectory(atPath: support + "/userdata")) ?? []
         steamOptionSet = users.contains { (try? String(contentsOfFile: support + "/userdata/\($0)/config/localconfig.vdf", encoding: .utf8))?.contains("fm27_fsfix/FM27Fix.app") ?? false }
         gameVersion = NSDictionary(contentsOfFile: support + "/steamapps/common/Football Manager 27/fm.app/Contents/Info.plist")?["CFBundleShortVersionString"] as? String
+    }
+
+    /// Performance = 1, Quality = 0. Not stored yet counts as Performance.
+    private static func isGameAtHalf() -> Bool {
+        let game = "com.SportsInteractive.FootballManager27" as CFString; CFPreferencesAppSynchronize(game)
+        return (CFPreferencesCopyAppValue("LowResolutionModeKey" as CFString, game) as? Int ?? 1) != 0
     }
 
     private static func isGameRunning() -> Bool {

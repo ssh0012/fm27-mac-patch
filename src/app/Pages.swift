@@ -97,7 +97,7 @@ struct PatchPage: View {
             SettingToggle(t("FM27 최적화 사용", "Use FM27 Optimizer"), t("끄면 원본 게임 그대로 시작합니다.", "When off, the original game starts unchanged."), isOn: patch.power(.all))
         }
         Section {
-            SettingToggle(t("전체 화면 해상도 보정", "Fullscreen resolution fix"), t("Retina 전체 화면에서 게임에서 고른 해상도를 실제로 적용합니다. 끄면 3D 화면 업스케일도 함께 쉽니다.", "Makes the resolution chosen in the game really apply in fullscreen on Retina screens. When off, 3D upscaling rests too."), isOn: patch.power(.fullscreen))
+            SettingToggle(t("전체 화면 해상도 보정", "Fullscreen resolution fix"), t("Retina 전체 화면에서 게임에서 고른 해상도 그대로 선명하게 보여 줍니다. 켜져 있으면 게임의 픽셀 밀도 설정은 나타나지 않습니다.", "Shows the game sharply at the resolution chosen in it, in fullscreen on Retina screens. While this is on, the game does not offer its Pixel Density setting."), isOn: patch.power(.fullscreen))
             SettingToggle(t("3D 경기 최적화", "3D match optimization"), t("화면, 경기장, 끊김과 발열의 설정을 모두 작동시킵니다.", "Runs everything under Display, Stadium, and Stutter & Heat."), isOn: patch.power(.render))
         } footer: { note(patch.restartNeeded ? t("게임이 켜져 있습니다. 바꾼 내용은 게임을 다시 시작하면 적용됩니다.", "The game is running. The change applies the next time it starts.") : t("이 화면의 스위치는 게임을 시작할 때 적용됩니다.", "These switches take effect when the game starts."), urgent: patch.restartNeeded) }
             .disabled(!patch.isOn(.all))
@@ -113,7 +113,7 @@ struct PatchPage: View {
         case .none: Text(t("기록 없음", "No record"))
         case .noMatch: Text(t("3D 경기 없음", "No 3D match"))
         case .working: Text(t("정상 작동", "Worked normally") + when)
-        case .resting: VStack(alignment: .trailing) { Text(t("업스케일 쉼", "Upscaling rested") + when); Text(t("전체 화면 해상도 보정 없이 실행했습니다", "Started without the fullscreen resolution fix")).font(.caption) }
+        case .resting: VStack(alignment: .trailing) { Text(t("업스케일 쉼", "Upscaling rested") + when); Text(t("게임의 픽셀 밀도가 성능이었습니다", "The game's Pixel Density was set to Performance")).font(.caption) }
         case .problem(let p): VStack(alignment: .trailing) { Text(t("확인 필요", "Needs attention") + when).foregroundStyle(.red); Text(p.text(t)).font(.caption) }
         }
     }
@@ -131,7 +131,7 @@ struct ScreenPage: View {
     var body: some View {
         Form {
             RenderOffNote()
-            if patch.upscaleRests { Section { LabeledContent { Button(t("켜러 가기", "Show Switch")) { nav.open(.patch) } } label: { Text(t("Retina 화면에서는 업스케일이 쉽니다", "Upscaling rests on Retina screens")); Text(t("전체 화면 해상도 보정이 꺼져 있으면 게임이 이미 절반 해상도로 그립니다.", "Without the fullscreen resolution fix the game already draws at half resolution.")) } } }
+            if patch.upscaleRests { Section { LabeledContent { Button(t("켜러 가기", "Show Switch")) { nav.open(.patch) } } label: { Text(t("Retina 화면에서는 업스케일이 쉽니다", "Upscaling rests on Retina screens")); Text(t("게임의 픽셀 밀도가 성능이라 게임이 이미 절반 해상도로 그립니다. 품질로 바꾸거나 전체 화면 해상도 보정을 켜세요.", "The game's Pixel Density is set to Performance, so the game already draws at half resolution. Choose Quality there, or turn on the fullscreen resolution fix.")) } } }
             Section {
                 SettingToggle(t("3D 화면 업스케일", "3D upscaling"), t("3D 경기만 낮은 해상도로 그린 뒤 MetalFX로 복원합니다. 메뉴와 글자는 원래 해상도 그대로입니다.", "Draws only the 3D match at a lower resolution and restores it with MetalFX. Menus and text keep their full resolution."), isOn: patch.flag("upscale"))
                 Group {

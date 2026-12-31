@@ -70,7 +70,7 @@ Steam의 시작 옵션 칸을 비우면 원래 게임으로 시작합니다. 다
 
 | 모듈 | 하는 일 |
 |---|---|
-| `fm27_fsfix.dylib` | Retina 전체 화면에서 게임이 무시하던 선택 해상도를 실제로 적용 |
+| `fm27_fsfix.dylib` | Retina 전체 화면에서 화면 전체를 선택한 해상도로 그려 그대로 내보냄 |
 | `fm27_render.dylib` | 3D 경기만 낮은 해상도로 그린 뒤 MetalFX Temporal로 복원, 조명탑 그림자·관중·잔디 비용 절감 |
 
 - Apple Silicon 맥 (Intel, Rosetta 미지원)
@@ -135,7 +135,7 @@ cd fm27-mac-patch
 | `./fm27patch.sh on` | 모두 켬 |
 | `./fm27patch.sh off` | 모두 끔. 아무것도 주입하지 않고 원본 게임을 시작 |
 | `./fm27patch.sh off 3d` | 3D 경기 최적화만 끔 |
-| `./fm27patch.sh off fullscreen` | 전체 화면 보정만 끔. Retina 화면에서는 3D 업스케일도 쉼 |
+| `./fm27patch.sh off fullscreen` | 전체 화면 보정만 끔. 게임의 픽셀 밀도가 성능이면 3D 업스케일도 쉼 |
 | `./fm27patch.sh status` | 현재 상태, 게임·macOS 버전, 마지막 실행 기록 |
 | `./fm27patch.sh uninstall` | 제거. **Steam 시작 옵션을 먼저 비워야 합니다** |
 
@@ -200,8 +200,10 @@ Steam ─ FM27Fix.app (bash) ─ exec ─ fm.app
 
 게임의 전체 화면에는 문제가 두 가지 있습니다.
 
-1. **선택한 해상도가 무시됩니다.** Unity가 drawable을 `창 크기 x backingScaleFactor`로 잡습니다. `-[CAMetalLayer setDrawableSize:]`를 가로채, 창 비율은 유지하고 가로 폭을 선택 해상도에 맞춥니다.
-2. **Retina에서 전체 프레임을 절반 해상도로 그립니다.** 27.1에 추가된 `ApplyRetinaRenderScaleCap` 때문이고, UI도 포함됩니다. `-[NSWindow backingScaleFactor]`를 가로채, 반환 주소가 `GameAssembly.dylib` 안일 때만 `1.0`을 돌려줍니다. UnityPlayer는 원래 값을 받습니다.
+1. **선택한 해상도로 내보내지 않습니다.** 게임은 선택한 해상도로 그리지만, Unity가 drawable을 `창 크기 x backingScaleFactor`로 잡아 마지막에 한 번 더 늘립니다(2560x1600 → 2940x1846). `-[CAMetalLayer setDrawableSize:]`를 가로채, 창 비율은 유지하고 가로 폭을 선택 해상도에 맞춥니다.
+2. **픽셀 밀도가 성능이면 전체 프레임을 절반 해상도로 그립니다.** 27.1에 추가된 `ApplyRetinaRenderScaleCap` 때문이고, UI도 포함됩니다. `-[NSWindow backingScaleFactor]`를 가로채, 반환 주소가 `GameAssembly.dylib` 안일 때만 `1.0`을 돌려줍니다. UnityPlayer는 원래 값을 받습니다.
+
+픽셀 밀도(Pixel Density)는 게임 설정의 화면 해상도 아래에 있는 항목으로, 성능(Performance)과 품질(Quality) 중에서 고릅니다. 게임은 Retina 화면일 때만 이 항목을 보여 주므로 보정을 켜면 사라지고, 성능으로 저장돼 있어도 품질처럼 그립니다.
 
 전체 화면에서 해상도를 바꾸면 Unity는 PlayerPrefs에 저장만 합니다. drawable만 바꾸면 Unity 내부 크기와 어긋나 입력이 먹지 않습니다. 그래서 0.5초마다 값을 확인하고, 바뀌면 뷰 높이를 1pt 줄였다 되돌려 Unity의 리사이즈 경로를 태웁니다.
 
@@ -215,7 +217,7 @@ IL2CPP export로 클래스, 필드, 메서드를 **이름으로** 찾고, Metal 
 4. TAA 패스 뒤에 `MTLFXTemporalScaler`를 넣습니다. 렌더 해상도로 도는 후속 패스가 없으면 bloom보다 앞에서 복원합니다.
 5. 카메라가 크게 바뀌면(방향, 위치, 화각) 히스토리를 버립니다.
 
-전체 화면 보정이 꺼진 Retina 화면에서는 업스케일이 쉽니다. 게임이 `ScalableBufferManager`로 모든 화면을 50%로 줄여 그리는데, URP는 동적 해상도를 쓰는 카메라에서 TAA를 끄기 때문입니다. 나머지 최적화는 그대로 작동합니다.
+전체 화면 보정이 꺼져 있고 게임의 픽셀 밀도가 성능이면 업스케일이 쉽니다. 게임이 `ScalableBufferManager`로 모든 화면을 50%로 줄여 그리는데, URP는 동적 해상도를 쓰는 카메라에서 TAA를 끄기 때문입니다. 나머지 최적화는 그대로 작동합니다. 픽셀 밀도가 품질이면 보정 없이도 업스케일이 작동합니다.
 
 ### 모션 벡터 (`motion.inc`)
 
@@ -365,7 +367,7 @@ M4 MacBook Air, macOS 27.3.1, 2560x1600 전체 화면, 그래픽 옵션은 그�
 | `crowd's shaders are not the ones` | `mesh of ... posed`가 함께 있으면 정상(일부러 두는 변형 하나). 없으면 게임 업데이트로 관중 셰이더가 바뀐 것이고, 관중은 게임이 원래대로 그림 |
 | `pitch shader for this match ready` | 잔디 최적화 작동 중 |
 | `pitch shader ... failed`, `layout was not understood`, `unknown pitch shader` | 잔디 셰이더를 만들지 못했거나 처음 보는 버전임. 잔디는 게임이 원래대로 그림 |
-| `UPS: resting` | 전체 화면 보정 없이 실행해 게임이 이미 절반 해상도로 그림. 업스케일만 쉼 |
+| `UPS: resting` | 전체 화면 보정이 꺼져 있고 게임의 픽셀 밀도가 성능이라, 게임이 이미 절반 해상도로 그림. 업스케일만 쉼 |
 | `giving up` | 복원에 계속 실패해 원래 경로로 돌아감 |
 | `did not answer for ...` | 복원 프레임이 1초 넘게 밀림. `rests for a moment`면 10초 뒤 자동으로 다시 시작, `off until the next start`면 재시작 전까지 꺼짐 |
 | `ended abnormally twice` | 이번 실행만 렌더 모듈 없이 시작함 |

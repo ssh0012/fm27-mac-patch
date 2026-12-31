@@ -70,7 +70,7 @@ Two dylibs are loaded into the game's process with `DYLD_INSERT_LIBRARIES`. The 
 
 | Module | What it does |
 |---|---|
-| `fm27_fsfix.dylib` | Applies the chosen resolution, which the game ignores in Retina fullscreen |
+| `fm27_fsfix.dylib` | Draws and outputs the whole picture at the chosen resolution in Retina fullscreen |
 | `fm27_render.dylib` | Draws only the 3D match at a lower resolution and restores it with MetalFX Temporal; cuts the cost of floodlight shadows, the crowd, and the pitch |
 
 - Apple silicon Mac (no Intel, no Rosetta)
@@ -133,7 +133,7 @@ The language is chosen with EN/KR at the bottom left. At first it is Korean if t
 | `./fm27patch.sh on` | Everything on |
 | `./fm27patch.sh off` | Everything off. Nothing is injected and the original game starts |
 | `./fm27patch.sh off 3d` | Only the 3D match optimization off |
-| `./fm27patch.sh off fullscreen` | Only the fullscreen fix off. On Retina screens 3D upscaling rests too |
+| `./fm27patch.sh off fullscreen` | Only the fullscreen fix off. 3D upscaling rests too if the game's Pixel Density is set to Performance |
 | `./fm27patch.sh status` | Current state, game and macOS versions, log of the last run |
 | `./fm27patch.sh uninstall` | Removes it. **Clear the Steam launch option first** |
 
@@ -198,8 +198,10 @@ Steam ─ FM27Fix.app (bash) ─ exec ─ fm.app
 
 The game's fullscreen mode has two problems.
 
-1. **The chosen resolution is ignored.** Unity sets the drawable to `window size x backingScaleFactor`. The module hooks `-[CAMetalLayer setDrawableSize:]`, keeps the window's aspect ratio, and matches the width to the chosen resolution.
-2. **On Retina the whole frame is drawn at half resolution.** This comes from `ApplyRetinaRenderScaleCap`, added in 27.1, and it includes the UI. The module hooks `-[NSWindow backingScaleFactor]` and returns `1.0` only when the return address is inside `GameAssembly.dylib`. UnityPlayer still gets the real value.
+1. **The output is not at the chosen resolution.** The game draws at the chosen resolution, but Unity sets the drawable to `window size x backingScaleFactor`, so the picture is enlarged once more at the end (2560x1600 → 2940x1846). The module hooks `-[CAMetalLayer setDrawableSize:]`, keeps the window's aspect ratio, and matches the width to the chosen resolution.
+2. **With Pixel Density on Performance the whole frame is drawn at half resolution.** This comes from `ApplyRetinaRenderScaleCap`, added in 27.1, and it includes the UI. The module hooks `-[NSWindow backingScaleFactor]` and returns `1.0` only when the return address is inside `GameAssembly.dylib`. UnityPlayer still gets the real value.
+
+Pixel Density is an item in the game under Preferences > Detailed > Display, with the choices Performance and Quality. The game shows it only on Retina screens, so it disappears while the fix is on, and the game draws as with Quality even if Performance is stored.
 
 When the resolution is changed in fullscreen, Unity only stores it in PlayerPrefs. Changing just the drawable would put it out of step with Unity's internal size, and input would stop working. So the module checks the value every 0.5 seconds and, when it changes, shrinks the view by 1 pt and restores it to go through Unity's own resize path.
 
@@ -213,7 +215,7 @@ Classes, fields, and methods are looked up **by name** through the IL2CPP export
 4. `MTLFXTemporalScaler` runs after the TAA pass. If no later pass runs at render resolution, the image is restored before bloom.
 5. When the camera changes a lot (direction, position, field of view), the history is dropped.
 
-On Retina screens with the fullscreen fix off, upscaling rests. The game then uses `ScalableBufferManager` to draw everything at 50%, and URP turns TAA off for cameras with dynamic resolution. The other optimizations keep working.
+Upscaling rests when the fullscreen fix is off and the game's Pixel Density is set to Performance. The game then uses `ScalableBufferManager` to draw everything at 50%, and URP turns TAA off for cameras with dynamic resolution. The other optimizations keep working. With Quality, upscaling works without the fix too.
 
 ### Motion vectors (`motion.inc`)
 
@@ -363,7 +365,7 @@ The logs are in `~/Library/fm27_fsfix/` and are overwritten every time the game 
 | `crowd's shaders are not the ones` | Normal if `mesh of ... posed` is there too (one variant is left out on purpose). Otherwise a game update changed the crowd shader, and the game draws the crowd as usual |
 | `pitch shader for this match ready` | The pitch optimization is working |
 | `pitch shader ... failed`, `layout was not understood`, `unknown pitch shader` | The pitch shader could not be built or is an unknown version. The game draws the pitch as usual |
-| `UPS: resting` | Started without the fullscreen fix, so the game already draws at half resolution. Only upscaling rests |
+| `UPS: resting` | The fullscreen fix is off and the game's Pixel Density is set to Performance, so the game already draws at half resolution. Only upscaling rests |
 | `giving up` | Restoring kept failing, so the original path is used again |
 | `did not answer for ...` | A restored frame was more than 1 second late. With `rests for a moment` it starts again by itself after 10 seconds; with `off until the next start` it stays off until the game restarts |
 | `ended abnormally twice` | This run started without the render module |
