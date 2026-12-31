@@ -369,6 +369,7 @@ M4 MacBook Air, macOS 27.3.1, 2560x1600 전체 화면, 그래픽 옵션은 그�
 | `giving up` | 복원에 계속 실패해 원래 경로로 돌아감 |
 | `did not answer for ...` | 복원 프레임이 1초 넘게 밀림. `rests for a moment`면 10초 뒤 자동으로 다시 시작, `off until the next start`면 재시작 전까지 꺼짐 |
 | `ended abnormally twice` | 이번 실행만 렌더 모듈 없이 시작함 |
+| `something else draws in the game's window` | 성능 HUD나 오버레이가 같은 창에 그리고 있음. 그대로 둠 |
 
 화면이 깨지면 `upscale`, `motion`, `shadowcache`, `softshadow`, `crowd`, `pitch`를 하나씩 `0`으로 바꿔 원인을 좁히세요. 이슈에는 위 로그와 게임·macOS 버전, 맥 기종을 함께 적어 주세요.
 

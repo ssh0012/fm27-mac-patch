@@ -200,8 +200,18 @@ static SEL gDS[12]; static IMP gDI[12]; static int gDN; static IMP oSetPSO, oSet
 #include "pitch.inc"
 static int gDumpF; static id<MTLTexture> gDumpT[4];
 static BOOL isWindow(id<MTLTexture> t); static int gDrawSeen;
+// Everything below keeps the state of ONE pass, the one the game is encoding. Others draw into the same window from threads of their own, in the middle of the
+// game's pass: Apple's performance HUD, MetalFX, overlays. Taking such a pass for the game's left the real one without its pipeline, and the game crashed.
+// Unity names its render thread. Only if it never shows up (rendering without a thread of its own) the size of the target has to do.
+static BOOL gameDraws(NSUInteger width) {
+    static __thread signed char mine; static volatile BOOL named;
+    if (!mine) { char n[64] = ""; pthread_getname_np(pthread_self(), n, sizeof n); mine = strcmp(n, "UnityGfxDeviceWorker") ? -1 : 1; }
+    if (mine > 0) { named = YES; gRT = pthread_self(); return YES; }
+    if (!named) return !gRT || pthread_equal(pthread_self(), gRT) || width >= 800;
+    static volatile BOOL told; if (width >= 800 && !told) { told = YES; L(@"something else draws in the game's window too (performance HUD or overlay): left alone"); } return NO;
+}
 static id hRender(id self, SEL _cmd, MTLRenderPassDescriptor *d) {
-    if (gRT && !pthread_equal(pthread_self(), gRT) && (d.colorAttachments[0].texture ?: d.depthAttachment.texture).width < 800) return ((id (*)(id, SEL, id))oRender)(self, _cmd, d); // not the game's render thread
+    if (!gameDraws((d.colorAttachments[0].texture ?: d.depthAttachment.texture).width)) return ((id (*)(id, SEL, id))oRender)(self, _cmd, d);
     flush(self);
     if (gDumpT[0]) { for (int i = 0; i < 4; i++) if (gDumpT[i]) { dumpTex(self, gDumpT[i], [NSString stringWithFormat:@"pass%d_%d", gDumpF, i]); gDumpT[i] = nil; } gDumpF = 0; L(@"pass dumped"); }
     if (gDumpF && d.colorAttachments[0].texture.pixelFormat == gDumpF && d.colorAttachments[0].texture.width >= 800) for (int i = 0; i < 4; i++) gDumpT[i] = d.colorAttachments[i].texture;
@@ -314,7 +324,7 @@ static void hDraw(id self, SEL _cmd, uintptr_t a, uintptr_t b, uintptr_t c, uint
         const uint32_t *vis = E.vb[1] && [E.vb[1] storageMode] != 2 ? (const uint32_t *)((char *)((id<MTLBuffer>)E.vb[1]).contents + E.vo[1]) : NULL; if (vis) { [o appendFormat:@" | vis %08x %08x %08x %08x", vis[0], vis[1], vis[2], vis[3]]; id<MTLBuffer> iv = E.vb[4]; if (iv && iv.storageMode != 2 && vis[1]) { const uint32_t *ids = (const uint32_t *)((char *)iv.contents + E.vo[4]) + (vis[1] & 0x7fffffff); [o appendFormat:@" ids %u %u %u", ids[0] & 0xffffff, ids[1] & 0xffffff, ids[2] & 0xffffff]; } } L(@"atl count %lu inst %lu%@", (unsigned long)b, (unsigned long)f, o); } }
     if (E.kind && self == E.enc) { if (E.kind == 2 || (E.kind == 1 && !dynDraw(self, d ^ (e * 31)))) { gSkipped++; return; } if (E.kind == 3) { if (eDraws >= 1 && gDynOn) { gDynOn = 0; gPreBlock = gFrame + 600; gPreClean = 0; static int n; if (n++ < 3) L(@"MOT: decals are being drawn; giving the prepass back"); } else if (eDraws >= 1) gPreClean = 0; } }
     if (gScOn && E.atl && self == E.enc) { int k = scAny(self, _cmd, b, d, e, f, g, h); if (k == 1) return; if (k == 2) { teeView(gT->slot); for (int i = 0; i < gDN; i++) if (gDS[i] == _cmd) { ((DrawFn)gDI[i])(gTee, _cmd, a, b, c, d, e, f, g, h); return; } } }
-    eDraws++; if (gTrace == 2) { gDraws++; geoDraw(self, _cmd, b, c, d, e, f); }
+    if (self == E.enc) eDraws++; if (gTrace == 2) { gDraws++; geoDraw(self, _cmd, b, c, d, e, f); }
     for (int i = 0; i < gDN; i++) if (gDS[i] == _cmd) { if (E.crowd && self == E.enc && crowdDraw(self, _cmd, a, b, c, d, e, f, gDI[i])) return; BOOL ours = E.pitch && self == E.enc && pitchBegin(self, E.crowdP); ((DrawFn)gDI[i])(self, _cmd, a, b, c, d, e, f, g, h); if (ours) ((void (*)(id, SEL, id))oSetPSO)(self, @selector(setRenderPipelineState:), E.crowdP); return; }
 }
 static void hEnd(id self, SEL _cmd) {

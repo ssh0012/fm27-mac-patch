@@ -367,6 +367,7 @@ The logs are in `~/Library/fm27_fsfix/` and are overwritten every time the game 
 | `giving up` | Restoring kept failing, so the original path is used again |
 | `did not answer for ...` | A restored frame was more than 1 second late. With `rests for a moment` it starts again by itself after 10 seconds; with `off until the next start` it stays off until the game restarts |
 | `ended abnormally twice` | This run started without the render module |
+| `something else draws in the game's window` | A performance HUD or an overlay draws in the same window. It is left alone |
 
 If the picture is broken, set `upscale`, `motion`, `shadowcache`, `softshadow`, `crowd`, and `pitch` to `0` one at a time to narrow down the cause. In an issue, include the logs above, the game and macOS versions, and your Mac model.
 

@@ -52,6 +52,7 @@ struct Installer {
                 try f.moveItem(at: staging.appendingPathComponent((p as NSString).lastPathComponent), to: to)
             }
         } catch { undo.reversed().forEach { $0() }; try? f.removeItem(at: backup); throw error }
+        try? f.removeItem(at: place("render/unclean_exits")) // crashes of the old module do not count against the new one
         LSRegisterURL(place("FM27Fix.app") as CFURL, true) // or macOS keeps showing the old name and icon
     }
 

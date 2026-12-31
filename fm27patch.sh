@@ -94,7 +94,7 @@ cmd_install() {
     done
     # mv keeps the old files intact for a game that is still running.
     cp "$BUILD/fm27_fsfix.dylib" "$DEST/fm27_fsfix.dylib"
-    cp "$BUILD/fm27_render.dylib" "$DEST/render/fm27_render.dylib"
+    cp "$BUILD/fm27_render.dylib" "$DEST/render/fm27_render.dylib"; rm -f "$DEST/render/unclean_exits"   # crashes of the old module do not count against the new one
     cp -R "$BUILD/FM27Fix.app" "$DEST/FM27Fix.app"; add_icon
     if [[ ! -e "$DEST/render/render.cfg" ]]; then cp "$ROOT/config/render.cfg" "$DEST/render/render.cfg"; else say "기존 render.cfg의 값은 그대로 둡니다."; add_new_settings; fi
     mkdir -p "$HOME/Applications"; rm -rf "$APP" "${OLD_APPS[@]}"; mv "$BUILD/FM27 Optimizer.app" "$APP" # moved, or Spotlight would find the app twice
