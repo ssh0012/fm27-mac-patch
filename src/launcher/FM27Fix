@@ -1,0 +1,36 @@
+#!/bin/bash
+# Steam launch wrapper. Steam on macOS only launches .app bundles, and it does not support "VAR=value %command%",
+# so this script is the executable of FM27Fix.app. Launch option:  <home>/Library/fm27_fsfix/FM27Fix.app %command%
+# It adds the patch modules to DYLD_INSERT_LIBRARIES and then execs the game, so Steam keeps tracking the same process.
+#   OFF          (file) or FM27_PATCH_OFF=1    start the original game, nothing is injected
+#   OFF.fullscreen (file)                      without the fullscreen fix
+#   render/OFF   (file) or FM27_RENDER_OFF=1   without the 3D match module
+HERE="$HOME/Library/fm27_fsfix"
+LOG="$HERE/steam_wrapper.log"
+{ echo "$(date '+%F %T') wrapper args:"; printf '  [%s]\n' "$@"; } > "$LOG"
+if [[ $# -eq 0 ]]; then echo "nothing to start: the launch option needs %command%" >> "$LOG"; exit 1; fi
+
+libs=""
+if [[ -e "$HERE/OFF" || "${FM27_PATCH_OFF:-0}" == "1" ]]; then
+    echo "patch: off" >> "$LOG"
+elif [[ "$(uname -m)" != "arm64" ]]; then
+    # An arm64-only library in DYLD_INSERT_LIBRARIES would stop an x86_64 game from starting.
+    echo "patch: skipped, not running natively on Apple silicon" >> "$LOG"
+else
+    [[ -f "$HERE/fm27_fsfix.dylib" && ! -e "$HERE/OFF.fullscreen" ]] && libs="$HERE/fm27_fsfix.dylib"
+    if [[ -f "$HERE/render/fm27_render.dylib" && ! -e "$HERE/render/OFF" && "${FM27_RENDER_OFF:-0}" != "1" ]]; then
+        libs="${libs:+$libs:}$HERE/render/fm27_render.dylib"
+    fi
+    echo "patch: ${libs:-no modules}" >> "$LOG"
+fi
+
+# Steam hands over the .app bundle; run the executable inside it.
+if [[ "$1" == *.app && -d "$1" ]]; then
+    app="$1"; shift
+    exe=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$app/Contents/Info.plist")
+    set -- "$app/Contents/MacOS/$exe" "$@"
+fi
+echo "exec: $1" >> "$LOG"
+# Exported last: every child of this script would load the modules too.
+if [[ -n "$libs" ]]; then export FM27_FIX_LOG_DIR="$HERE" DYLD_INSERT_LIBRARIES="$libs"; fi
+exec "$@"

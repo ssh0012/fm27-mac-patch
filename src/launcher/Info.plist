@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleExecutable</key><string>FM27Fix</string>
+<key>CFBundleIdentifier</key><string>local.fm27fix.launcher</string>
+<key>CFBundleName</key><string>Football Manager 27 (Opt)</string>
+<!-- macOS shows another name than the file's only as a translation of the file's name: the wanted name is in en.lproj, which every language falls back to. -->
+<key>CFBundleDisplayName</key><string>FM27Fix</string>
+<key>CFBundleDevelopmentRegion</key><string>en</string>
+<key>LSHasLocalizedDisplayName</key><true/>
+<key>CFBundleIconFile</key><string>PlayerIcon.icns</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleVersion</key><string>2</string>
+</dict></plist>
